@@ -19,6 +19,16 @@ Baseline commit / owner / non-goals:
 | Planned change | Driver (issue/request/primary source) | Acceptance proof | Fallback |
 |---|---|---|---|
 
+## Frontend behavior and visual direction
+Named route/surface, component and placement:
+Reference screenshot/design/source and status (observed/source-derived/proposed):
+Hierarchy, existing design tokens/icons/primitives, exact spacing or ratio where known:
+Desktop and mobile layout, mode switches and primary action placement:
+State table: state | trigger | client action/API | next state | visible feedback | focus target.
+Cover idle, empty, loading, success, retryable/non-retryable error, disabled, stale as applicable.
+Keyboard order, shortcuts/names, focus return and accessible announcements:
+Desktop/mobile proof: viewport, interactions, screenshots, accessible behavior, run ID or not run.
+
 Coverage: implemented paths; unit, mocked, browser, real-provider and held-out evidence separately.
 Verification: exact commands, inputs, tool/model/version, artifact hashes, measured outcomes and skipped/failed cases.
 ```
@@ -60,3 +70,18 @@ Do not collapse **existing** (a code path) into **done** (a specific run with ob
 - This documentation change inspects main implementation, frontend/handler, package scripts and browser test definitions. It does not add routes, run providers or certify production.
 - Reproduce existing checks with `npm run test:creator` and `npm run proof:creator` ([script declarations](../../package.json)). The latter covers desktop and mobile Chromium. Use the [handoff](../../HANDOFF.md) for previously recorded checks and limitations; cite their run scope explicitly.
 - For local audio/receipt checks, use authorized or synthetic media and the worker's approval path; verify the exported file opens and audio is present. Treat a mocked provider, silent browser export, and real local worker run as separate receipts.
+
+### Frontend behavior and visual direction
+
+**Source-derived, not live-observed in this PR.** Reference: [Creator route entry](../../creator.html), [controller](../../apps/edit/src/creator.tsx), and [interaction/topology spec](../../tests/e2e/creator-pipeline.spec.ts). The desktop Artifact stage is the primary visual surface: existing regression target exceeds 55% viewport width, with the video canvas and artifact timeline. Reuse the existing Project Files area, NodeAgent composer, proposal card, timeline and controls. Do not introduce a second hero or new generic estimate/provider cards. On mobile, default to the focused mode rather than stacking all panels; the Timeline trigger reveals the timeline on demand. Executor routing stays hidden unless opened. No exact color, type or spacing constants were verified; inherit existing theme tokens and component variants instead of inventing a secondary palette.
+
+| State | Trigger → client action → visible result | Evidence / target |
+|---|---|---|
+| Empty / idle | Open Creator with no attachment → Project Files says “No source attached”; restore a browser-local draft or choose the bundled fixture | Existing test definition |
+| Loading → success | Attach fixture, then send the creator brief → C1–C4 run → current action and tool activity appear; Artifact stage shows variants and exact approval | Existing test definition; no new timing assertions |
+| Approval / disabled | Select a generated variant → Export local MP4 stays disabled until applicable approval; exact approval enables it. Existing Auto mode covers a separate safe single-variant path | Existing test definitions; not every variant is auto-applied |
+| Export | Request approved download → existing renderer uses the accepted plan; receipt discloses silent browser export | Existing source and receipt test |
+| Error / retry / stale | Target: show retryable errors beside the same action, preserve the attached file and previous approved plan, and label stale proposals rather than silently exporting them | Proposed acceptance; not asserted here |
+| Keyboard/focus | Target: tab to source/restore, composer, variant, exact approval, then Export; Timeline and Run Inspector restore focus to their triggers when dismissed; announce completion without stealing focus | Accessible query names and axe assertions exist; focus sequence and announcements require a dedicated test |
+
+Proof to attach on future UI changes: desktop capture plus 390px mobile capture of source → compose → approve → download, mobile Timeline toggle, keyboard focus walk, and failure/retry/stale states with screenshots and run ID. Run `npm run proof:creator`; confirm no page errors/overflow/a11y violations. No fresh desktop or mobile interactions were run for this documentation PR.
