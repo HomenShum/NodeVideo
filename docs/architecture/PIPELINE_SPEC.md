@@ -64,8 +64,10 @@ Do not collapse **existing** (a code path) into **done** (a specific run with ob
 
 | Change | Driver | Acceptance proof | Fallback |
 |---|---|---|---|
-| Evaluate Basalt as a candidate local executor for relevant C2 evidence | Requested Blackwell/Basalt trial; no NodeVideo integration claim | Establish actual runtime/model and media modalities; run the same rights-cleared fixture against the existing path, recording timestamps, quality, latency/memory, abstentions and failure receipts. Require a verified caller before listing a route. | Keep current worker and tool selection; no behavior change in this spec |
+| Probe Basalt standalone before considering any NodeVideo integration | Requested Blackwell/Basalt trial on RTX 4070 | First confirm real timed-frame input and schema-valid structured-plan output, separately measuring visual evidence readiness (C2-like) and optional planning readiness (C3-like). Only then pair Basalt planning against the existing planner on the same public six-second song-conditioned fixture. Record cue accuracy, schema compliance, abstention, latency/VRAM and failures. | Keep existing workers and planner; no app route or integration is proposed by this test |
 | Add the remaining NodeVideo pipeline inventories | Requested uniform documentation, after this pilot is reviewed | Fill separate scope-specific maps using actual caller/handler and receipts, not copied stage guesses | Keep this pilot scoped |
+
+The follow-on uses the [documented choreography replay](../../README.md#deployment-replay) and its [six-second public fixture manifest](https://nodevideo-pi.vercel.app/media/song-conditioned-auto-edit-v1/manifest.json) for identification. **Do not generate from the target:** give both planners matching permitted source-only inputs, excluding held-out targets, reference-plan answers, rendered target outputs and any manifest fields that reveal them. Freeze candidate plans before evaluator-only comparison; do not infer generalization from one fixture.
 
 ### Verification
 
