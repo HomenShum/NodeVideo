@@ -1,5 +1,7 @@
 # Evidence-backed pipeline spec
 
+Agents: load the repo-local [pipeline-ui-spec skill](../../.agents/skills/pipeline-ui-spec/SKILL.md) for the workflow and proof checklist.
+
 ## Copyable template
 
 ```md
