@@ -1,7 +1,7 @@
 {
   "schemaVersion": "nodevideo.openrouter-free-routing.v1",
-  "generatedAt": "2026-10-09T01:10:37.684Z",
-  "catalogDigest": "3e4502d6fc5730faf830649363110c38b71eb99b379be18c13dc9363d1fbdfed",
+  "generatedAt": "2026-12-19T12:22:19.638Z",
+  "catalogDigest": "69e369417535330fe9f883526e9c4cd64c4e0ce78cd1742e5482eda4407bc5fd",
   "benchmark": {
     "schemaVersion": "nodevideo.openrouter-free-benchmark.v1",
     "scenarios": [
@@ -17,69 +17,80 @@
       "requiredScenarioCoverage": 1
     }
   },
-  "selectedModels": [
-    "nvidia/nemotron-3-super-120b-a12b:free",
-    "dots-studio/dots-3-note-preview:free"
-  ],
+  "selectedModels": ["~z-ai/glm-latest:free", "nvidia/nemotron-3.5-super-vl:free"],
   "fallbackRouter": "openrouter/free",
   "candidates": [
     {
-      "id": "nvidia/nemotron-3-super-120b-a12b:free",
-      "name": "NVIDIA: Nemotron 3 Super (free)",
-      "created": 1773245239,
-      "contextLength": 262144,
+      "id": "~z-ai/glm-latest:free",
+      "name": "Z.ai: GLM Latest (free)",
+      "created": 1787151053,
+      "contextLength": 1048576,
       "samples": 8,
       "successes": 8,
       "successRate": 1,
       "meanScore": 100,
-      "p95LatencyMs": 33287,
+      "p95LatencyMs": 3830,
       "scenarioCoverage": 4,
       "eligible": true
     },
     {
-      "id": "dots-studio/dots-3-note-preview:free",
-      "name": "Dots Studio: Dots3-Note Preview (free)",
-      "created": 1786680361,
-      "contextLength": 512000,
+      "id": "nvidia/nemotron-3.5-super-vl:free",
+      "name": "NVIDIA: Nemotron 3.5 Super VL (free)",
+      "created": 1792076662,
+      "contextLength": 1000000,
+      "samples": 8,
+      "successes": 8,
+      "successRate": 1,
+      "meanScore": 100,
+      "p95LatencyMs": 20959,
+      "scenarioCoverage": 4,
+      "eligible": true
+    },
+    {
+      "id": "prime-intellect/intellect-4:free",
+      "name": "Prime Intellect: INTELLECT-4 (free)",
+      "created": 1797646072,
+      "contextLength": 1048576,
       "samples": 8,
       "successes": 7,
       "successRate": 0.875,
-      "meanScore": 97.5,
-      "p95LatencyMs": 21301,
+      "meanScore": 87.5,
+      "p95LatencyMs": 1682,
       "scenarioCoverage": 4,
       "eligible": true
     },
     {
-      "id": "liquid/lfm-2.5-2.6b:free",
-      "name": "LiquidAI: LFM2.5-2.6B (free)",
-      "created": 1786470519,
-      "contextLength": 65536,
+      "id": "z-ai/glm-5.3:free",
+      "name": "Z.ai: GLM 5.3 (free)",
+      "created": 1787086655,
+      "contextLength": 1048576,
       "samples": 8,
-      "successes": 6,
-      "successRate": 0.75,
-      "meanScore": 75,
-      "p95LatencyMs": 22852,
-      "scenarioCoverage": 3,
-      "eligible": false
+      "successes": 7,
+      "successRate": 0.875,
+      "meanScore": 87.5,
+      "p95LatencyMs": 5186,
+      "scenarioCoverage": 4,
+      "eligible": true
     },
     {
-      "id": "apodex/apodex-1.1-mini:free",
-      "name": "Apodex: Apodex 1.1 Mini (free)",
-      "created": 1790875335,
+      "id": "liquid/lfm-3-1.7b:free",
+      "name": "LiquidAI: LFM3-1.7B (free)",
+      "created": 1794009477,
       "contextLength": 262144,
       "samples": 8,
-      "successes": 0,
-      "successRate": 0,
-      "meanScore": 0,
-      "p95LatencyMs": 1272,
-      "scenarioCoverage": 0,
-      "eligible": false
+      "successes": 7,
+      "successRate": 0.875,
+      "meanScore": 87.5,
+      "p95LatencyMs": 8648,
+      "scenarioCoverage": 4,
+      "eligible": true
     }
   ],
   "discoveredModels": [
-    "apodex/apodex-1.1-mini:free",
-    "dots-studio/dots-3-note-preview:free",
-    "liquid/lfm-2.5-2.6b:free",
-    "nvidia/nemotron-3-super-120b-a12b:free"
+    "prime-intellect/intellect-4:free",
+    "liquid/lfm-3-1.7b:free",
+    "nvidia/nemotron-3.5-super-vl:free",
+    "~z-ai/glm-latest:free",
+    "z-ai/glm-5.3:free"
   ]
 }
