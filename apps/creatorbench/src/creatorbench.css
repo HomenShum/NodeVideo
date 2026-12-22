@@ -1786,3 +1786,18 @@ label:has(input:focus-visible) {
     animation-iteration-count: 1 !important;
   }
 }
+
+.editor-light:not(.dark) {
+  --cb-bg: var(--background);
+  --cb-panel: var(--card);
+  --cb-panel-2: #f8fbfa;
+  --cb-ink: var(--foreground);
+  --cb-muted: var(--muted-foreground);
+  --cb-line: var(--border);
+  --cb-line-strong: #bfcecc;
+}
+.editor-light:not(.dark) .cb-brand > span,
+.editor-light:not(.dark) .cb-guide header > span {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}

@@ -1,4 +1,5 @@
 import './edit.css';
+import type { DanceLook } from '@/lib/dance-look';
 import type { NodeAgentDepthMode, NodeAgentTraceStep } from '@/lib/nodeagent-contract';
 import {
   type FramingPolicy,
@@ -6,6 +7,7 @@ import {
   type ReframePlan,
   type SubjectTrack,
   addManualCropOverride,
+  combineSubjectTracks,
   planSmartReframe,
   validateSmartReframe,
 } from '@/lib/smart-reframe';
@@ -73,10 +75,50 @@ function downloadJson(value: unknown, name: string) {
   URL.revokeObjectURL(url);
 }
 
-function CreatorPipeline() {
+type CreatorCaseflow = ReturnType<typeof useCreatorCaseflow>;
+type CreatorBoot = {
+  creationStarted: boolean;
+  setCreationStarted?: (value: boolean) => void;
+  caseflow: CreatorCaseflow;
+  offline?: boolean;
+};
+
+function ConnectedCreator() {
   const [creationStarted, setCreationStarted] = useState(false);
   const inspectorMode = /^\/creator\/runs\/[^/]+\/proof\/?$/u.test(location.pathname);
   const caseflow = useCreatorCaseflow(creationStarted || inspectorMode);
+  return (
+    <CreatorPipeline
+      creationStarted={creationStarted}
+      setCreationStarted={setCreationStarted}
+      caseflow={caseflow}
+    />
+  );
+}
+
+const unavailable = async (): Promise<never> => {
+  throw new Error('Cloud workspace is not connected in this preview.');
+};
+
+const offlineCaseflow: CreatorCaseflow = {
+  locator: null,
+  remote: undefined,
+  latestProposal: undefined,
+  latestVersion: undefined,
+  latestResumableExecution: undefined,
+  initializationError: '',
+  appendMessage: unavailable,
+  markSourceReady: unavailable,
+  createProposal: unavailable,
+  decideProposal: unavailable,
+  proposeExecutor: unavailable,
+  approveExecutor: unavailable,
+  chooseExecutorAlternative: unavailable,
+  issueConsumerReceipt: unavailable,
+};
+
+function CreatorPipeline({ creationStarted, setCreationStarted, caseflow, offline }: CreatorBoot) {
+  const inspectorMode = !offline && /^\/creator\/runs\/[^/]+\/proof\/?$/u.test(location.pathname);
   const [source, setSource] = useState<SourceState | null>(null);
   const [sourceDigest, setSourceDigest] = useState('');
   const [transcript, setTranscript] = useState(DEMO_TRANSCRIPT);
@@ -91,7 +133,15 @@ function CreatorPipeline() {
   const [exportRatio, setExportRatio] = useState(0);
   const [version, setVersion] = useState(1);
   const [subjectTracks, setSubjectTracks] = useState<SubjectTrack[]>([]);
-  const [selectedTrackId, setSelectedTrackId] = useState<string>();
+  const [selectedTrackIds, setSelectedTrackIds] = useState<string[]>([]);
+  const selectedTrack = useMemo(
+    () =>
+      combineSubjectTracks(
+        selectedTrackIds.flatMap((id) => subjectTracks.filter((track) => track.id === id)),
+        source ? Math.ceil(source.durationMs * 0.03) : undefined,
+      ),
+    [selectedTrackIds, subjectTracks, source],
+  );
   const [reframePlans, setReframePlans] = useState<ReframePlan[]>([]);
   const [reframeCritics, setReframeCritics] = useState<Record<string, ReframeCritic>>({});
   const [reframeStatus, setReframeStatus] = useState<
@@ -101,7 +151,29 @@ function CreatorPipeline() {
   const [framingPolicy, setFramingPolicy] = useState<FramingPolicy>('full-body-safe');
   const [reframeMotion, setReframeMotion] =
     useState<ReframePlan['intent']['motionPreset']>('full-body-safe');
+  const [danceLook, setDanceLook] = useState<DanceLook>('original');
+  const [localRendered, setLocalRendered] = useState<{
+    url: string;
+    sourceDigest: string;
+    look: DanceLook;
+    crop: ReframePlan;
+  }>();
+  useEffect(
+    () => () => {
+      if (localRendered) URL.revokeObjectURL(localRendered.url);
+    },
+    [localRendered],
+  );
+  const [localApproval, setLocalApproval] = useState<{
+    crop: ReframePlan;
+    sourceDigest: string;
+    revision: number;
+    approvedAt: string;
+    look: DanceLook;
+  }>();
+  const [localReceipt, setLocalReceipt] = useState<Record<string, unknown>>();
   const sourceUrlRef = useRef('');
+  const sourceRevision = useRef(0);
   const selected =
     result?.variants.find((variant) => variant.id === selectedId) ?? result?.variants[0];
   const pendingApprovals =
@@ -166,38 +238,61 @@ function CreatorPipeline() {
   );
 
   const loadDemo = async () => {
+    const revision = ++sourceRevision.current;
+    setLocalRendered(undefined);
+    setLocalApproval(undefined);
+    setLocalReceipt(undefined);
+    setSource(null);
+    setReframeStatus('idle');
     setStatus('Loading the bundled rights-cleared demo source…');
     const response = await fetch(DEMO_SOURCE_URL);
     if (!response.ok) throw new Error('The bundled demo source is unavailable.');
     const blob = await response.blob();
     const inspected = await inspectVideo(blob, DEMO_SOURCE_URL, 'nodevideo-demo.mp4');
+    const digest = await sha256(blob);
+    if (revision !== sourceRevision.current) return;
     setResult(null);
     setSubjectTracks([]);
-    setSelectedTrackId(undefined);
+    setSelectedTrackIds([]);
     setReframePlans([]);
     setReframeCritics({});
     setReframeStatus('idle');
     setSource(inspected);
     setTranscript(DEMO_TRANSCRIPT);
-    const digest = await sha256(blob);
     setSourceDigest(digest);
     setStatus('Demo source ready. Media remains in this tab.');
   };
 
   const onUpload = async (file?: File) => {
     if (!file) return;
+    const revision = ++sourceRevision.current;
+    setLocalRendered(undefined);
+    setLocalApproval(undefined);
+    setLocalReceipt(undefined);
+    setSource(null);
     if (sourceUrlRef.current.startsWith('blob:')) URL.revokeObjectURL(sourceUrlRef.current);
     const url = URL.createObjectURL(file);
     sourceUrlRef.current = url;
     setResult(null);
     setSubjectTracks([]);
-    setSelectedTrackId(undefined);
+    setSelectedTrackIds([]);
     setReframePlans([]);
     setReframeCritics({});
     setReframeStatus('idle');
-    const inspected = await inspectVideo(file, url, file.name);
+    setStatus('Opening video locally…');
+    let inspected: SourceState;
+    let digest: string;
+    try {
+      inspected = await inspectVideo(file, url, file.name);
+      digest = await sha256(file);
+    } catch {
+      if (revision === sourceRevision.current)
+        setStatus('This browser could not open the video. Try a compatible MP4 (H.264).');
+      URL.revokeObjectURL(url);
+      return;
+    }
+    if (revision !== sourceRevision.current) return;
     setSource(inspected);
-    const digest = await sha256(file);
     setSourceDigest(digest);
     setStatus(
       'Source ready. Add a transcript for quote-aware variants, or compile from media metadata only.',
@@ -233,6 +328,7 @@ function CreatorPipeline() {
 
   const analyzeSubjects = async () => {
     if (!source) return;
+    const revision = sourceRevision.current;
     setReframeStatus('analyzing');
     setReframeProgress(0);
     setStatus('Detecting and tracking subjects locally. No frames leave this browser.');
@@ -242,17 +338,22 @@ function CreatorPipeline() {
         assetId: 'asset.creator-source',
         durationMs: source.durationMs,
         frameRate: 30,
-        onProgress: setReframeProgress,
+        denseTimeline: true,
+        onProgress: (progress) => {
+          if (revision === sourceRevision.current) setReframeProgress(progress);
+        },
       });
+      if (revision !== sourceRevision.current) return;
       setSubjectTracks(tracks);
-      setSelectedTrackId(tracks[0]?.id);
+      setSelectedTrackIds(tracks.length === 1 ? [tracks[0].id] : []);
       setReframeStatus(tracks.length ? 'ready' : 'no-subject');
       setStatus(
         tracks.length
-          ? `${tracks.length} subject track${tracks.length === 1 ? '' : 's'} found locally. Select the intended subject, then generate the crop path.`
+          ? `${tracks.length} subject track${tracks.length === 1 ? '' : 's'} found locally. Select one or two dancers, then generate the crop path.`
           : 'No stable person track was found. Use another source or retain the uncropped master.',
       );
     } catch (error) {
+      if (revision !== sourceRevision.current) return;
       setReframeStatus('failed');
       setStatus(error instanceof Error ? error.message : 'Local subject tracking failed.');
     }
@@ -260,7 +361,7 @@ function CreatorPipeline() {
 
   const buildReframePlans = () => {
     if (!source) return;
-    const track = subjectTracks.find((item) => item.id === selectedTrackId);
+    const track = selectedTrack;
     if (!track) {
       setStatus('Detect and select a subject before generating a crop path.');
       return;
@@ -270,7 +371,7 @@ function CreatorPipeline() {
         track,
         source,
         intent: {
-          subjectTrackIds: [track.id],
+          subjectTrackIds: selectedTrackIds,
           aspectRatio: output.aspectRatio,
           policy: framingPolicy,
           anchor: 'center',
@@ -286,7 +387,7 @@ function CreatorPipeline() {
     );
     setReframeStatus('planned');
     setStatus(
-      `Crop paths generated for ${plans.map((plan) => plan.intent.aspectRatio).join(', ')} from one cached subject track. Review or drag a manual keyframe before asking NodeAgent to propose the variants.`,
+      `Crop paths generated for ${plans.map((plan) => plan.intent.aspectRatio).join(', ')} from the selected dancer tracks. Review or drag a manual keyframe before asking NodeAgent to propose the variants.`,
     );
   };
 
@@ -295,7 +396,7 @@ function CreatorPipeline() {
     box: { x: number; y: number; width: number; height: number },
     frame: number,
   ) => {
-    const track = subjectTracks.find((item) => item.id === selectedTrackId);
+    const track = selectedTrack;
     if (!track) return;
     setReframePlans((current) => {
       const plans = current.map((plan) =>
@@ -660,7 +761,7 @@ function CreatorPipeline() {
         ? [
             {
               name: 'Local subject tracker',
-              detail: `${selectedTrackId} · ${subjectTracks.find((track) => track.id === selectedTrackId)?.observations.length ?? 0} sampled observations · no frame egress`,
+              detail: `${selectedTrackIds.join(' + ')} · ${selectedTrack?.observations.length ?? 0} timeline observations · no frame egress`,
             },
             {
               name: 'Smart Reframe planner',
@@ -835,8 +936,131 @@ function CreatorPipeline() {
     }
   };
 
+  const activeLocalApproval =
+    localApproval?.sourceDigest === sourceDigest &&
+    localApproval.revision === sourceRevision.current &&
+    localApproval.look === danceLook &&
+    reframePlans.includes(localApproval.crop)
+      ? localApproval
+      : undefined;
+
+  const approveLocalCrop = (aspectRatio: string) => {
+    if (!source || !sourceDigest) return;
+    const crop = reframePlans.find((plan) => plan.intent.aspectRatio === aspectRatio);
+    const critic = crop ? reframeCritics[crop.id] : undefined;
+    if (!crop || !critic || critic.clippedMoments.length) {
+      setStatus('This crop would cut off a selected dancer. Review a wider crop before approval.');
+      return;
+    }
+    setLocalApproval({
+      crop,
+      sourceDigest,
+      revision: sourceRevision.current,
+      approvedAt: new Date().toISOString(),
+      look: danceLook,
+    });
+    setLocalReceipt(undefined);
+    setStatus(
+      `${aspectRatio} crop approved in this browser. Export preserves source audio when present.`,
+    );
+  };
+
+  const exportLocalCrop = async () => {
+    if (!source || !activeLocalApproval || exportRatio > 0) return;
+    const { crop, approvedAt, revision, look } = activeLocalApproval;
+    const critic = reframeCritics[crop.id];
+    if (!critic || critic.clippedMoments.length) return;
+    setExportRatio(0.01);
+    setStatus('Rendering approved crop with source audio. This stays on-device.');
+    let url: string | undefined;
+    try {
+      const mediaIndex = createLocalMediaIndex({
+        assetId: 'asset.creator-source',
+        hash: sourceDigest,
+        durationMs: source.durationMs,
+        width: source.width,
+        height: source.height,
+        transcript: '',
+      });
+      const result = runCreatorPipeline({
+        mediaIndex,
+        preset: 'reframe',
+        prompt: 'Keep the selected dancers in frame',
+        reframePlans: [crop],
+      });
+      const variant = result.variants.find(
+        (item) => item.output.aspectRatio === crop.intent.aspectRatio,
+      );
+      if (!variant) throw new Error('The approved crop could not be compiled.');
+      const plan = {
+        ...variant.rendererPlan,
+        tracks: variant.rendererPlan.tracks.filter((track) => track.kind !== 'overlay'),
+      };
+      const rendered = await exportBrowserEditPlan(plan, {
+        assetSources: {
+          'asset.creator-source': {
+            url: source.url,
+            fileName: source.fileName.replace(/[^a-zA-Z0-9._-]/gu, '-'),
+          },
+        },
+        fileName: `dance-${crop.intent.aspectRatio.replace(':', 'x')}.mp4`,
+        preserveContinuousSourceAudio: true,
+        danceLook: look,
+        onProgress: (progress) => setExportRatio(Math.max(0.01, progress.ratio)),
+      });
+      if (revision !== sourceRevision.current) return;
+      url = URL.createObjectURL(rendered.blob);
+      await inspectVideo(rendered.blob, url, rendered.fileName);
+      if (revision !== sourceRevision.current) return;
+      const planDigest = await sha256(
+        new Blob([JSON.stringify({ plan, look, preserveContinuousSourceAudio: true })]),
+      );
+      const outputDigest = await sha256(rendered.blob);
+      if (revision !== sourceRevision.current) return;
+      setLocalReceipt({
+        schemaVersion: 'nodevideo.local-crop-receipt.v1',
+        approval: { approvedAt, sourceDigest, planDigest, look },
+        selectedTracks: crop.intent.subjectTrackIds,
+        aspectRatio: crop.intent.aspectRatio,
+        trackingGaps: crop.trackingLossRanges,
+        output: { name: rendered.fileName, digest: outputDigest, bytes: rendered.blob.size },
+        manifest: rendered.manifest,
+        scope: 'local browser, not a cloud approval',
+      });
+      setLocalRendered({ url: URL.createObjectURL(rendered.blob), sourceDigest, look, crop });
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = rendered.fileName;
+      anchor.click();
+      const exportedUrl = url;
+      url = undefined;
+      setTimeout(() => URL.revokeObjectURL(exportedUrl), 60_000);
+      setStatus(
+        `Exported ${rendered.fileName}. The local receipt binds the approved plan and output.`,
+      );
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'Local export failed.');
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+      setExportRatio(0);
+    }
+  };
+
   const exportVariant = async () => {
     if (!source || !selected || !approved.has(selected.id)) return;
+    const cropPlan = reframePlans.find(
+      (plan) => plan.intent.aspectRatio === selected.output.aspectRatio,
+    );
+    const critic = cropPlan ? reframeCritics[cropPlan.id] : undefined;
+    if (
+      cropPlan?.intent.subjectTrackIds.length === 2 &&
+      (!critic || critic.clippedMoments.length)
+    ) {
+      setStatus(
+        'This crop would cut off a selected dancer. Pick a wider version or adjust the crop path before exporting.',
+      );
+      return;
+    }
     setStatus('Rendering locally with browser FFmpeg. Source media is not uploaded.');
     setExportRatio(0.01);
     try {
@@ -983,7 +1207,13 @@ function CreatorPipeline() {
     }
   };
 
-  if (!inspectorMode && !creationStarted && !caseflow.locator) {
+  if (
+    !offline &&
+    new URLSearchParams(location.search).get('view') === 'intake' &&
+    !creationStarted &&
+    !caseflow.locator &&
+    !inspectorMode
+  ) {
     return (
       <CreatorStart
         prompt={prompt}
@@ -994,7 +1224,7 @@ function CreatorPipeline() {
         onPreset={setPreset}
         onUpload={(file) => void onUpload(file)}
         onLoadDemo={() => void loadDemo()}
-        onStart={() => setCreationStarted(true)}
+        onStart={() => setCreationStarted?.(true)}
       />
     );
   }
@@ -1013,7 +1243,9 @@ function CreatorPipeline() {
       status={status}
       exportRatio={exportRatio}
       version={version}
-      caseTitle={caseflow.remote?.case.title ?? 'Founder launch video'}
+      caseTitle={caseflow.remote?.case.title ?? source?.name ?? 'Untitled edit'}
+      {...(!inspectorMode && !offline ? { onOpenAssistant: () => setCreationStarted?.(true) } : {})}
+      localPreviewOnly={offline}
       runStage={caseflow.remote?.run?.currentStage ?? 'intake'}
       caseStatus={
         caseflow.initializationError
@@ -1055,7 +1287,7 @@ function CreatorPipeline() {
       executorProposal={executorProposal}
       smartReframe={{
         tracks: subjectTracks,
-        selectedTrackId,
+        selectedTrackIds,
         plans: reframePlans,
         critics: reframeCritics,
         status: reframeStatus,
@@ -1076,6 +1308,30 @@ function CreatorPipeline() {
       onReject={reject}
       onRestore={restoreDraft}
       onExport={() => void exportVariant()}
+      danceLook={danceLook}
+      onDanceLook={(look) => {
+        setDanceLook(look);
+        setLocalApproval(undefined);
+        setLocalReceipt(undefined);
+        setLocalRendered(undefined);
+      }}
+      renderedCropUrl={
+        localRendered &&
+        activeLocalApproval &&
+        localRendered.sourceDigest === sourceDigest &&
+        localRendered.look === danceLook &&
+        localRendered.crop === activeLocalApproval.crop
+          ? localRendered.url
+          : undefined
+      }
+      localCropApproval={activeLocalApproval?.crop.intent.aspectRatio}
+      onApproveLocalCrop={approveLocalCrop}
+      onExportLocalCrop={() => void exportLocalCrop()}
+      onDownloadLocalReceipt={
+        localReceipt && activeLocalApproval
+          ? () => downloadJson(localReceipt, 'dance-export-receipt.json')
+          : undefined
+      }
       onDownloadPlan={downloadPlan}
       onDownloadReceipt={downloadReceipt}
       onApproveExecutor={() => void approveExecutor()}
@@ -1083,7 +1339,13 @@ function CreatorPipeline() {
       onUseLocalExecutor={() => void chooseExecutorAlternative('local_alternative')}
       onAnalyzeSubjects={() => void analyzeSubjects()}
       onSelectSubject={(id) => {
-        setSelectedTrackId(id);
+        setSelectedTrackIds((current) =>
+          current.includes(id)
+            ? current.filter((item) => item !== id)
+            : current.length < 2
+              ? [...current, id]
+              : current,
+        );
         setReframePlans([]);
         setReframeCritics({});
         setResult(null);
@@ -1113,12 +1375,15 @@ function CreatorPipeline() {
 const root = document.getElementById('root');
 if (!root) throw new Error('Creator pipeline root missing.');
 const convexUrl = import.meta.env.VITE_CONVEX_URL;
-if (!convexUrl) throw new Error('VITE_CONVEX_URL is required for the durable creator workspace.');
-const convex = new ConvexReactClient(convexUrl);
+const convex = convexUrl ? new ConvexReactClient(convexUrl) : null;
 createRoot(root).render(
   <StrictMode>
-    <ConvexProvider client={convex}>
-      <CreatorPipeline />
-    </ConvexProvider>
+    {convex ? (
+      <ConvexProvider client={convex}>
+        <ConnectedCreator />
+      </ConvexProvider>
+    ) : (
+      <CreatorPipeline creationStarted={false} caseflow={offlineCaseflow} offline />
+    )}
   </StrictMode>,
 );

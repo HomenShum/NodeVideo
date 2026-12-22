@@ -82,10 +82,13 @@ test('stitch studio loads the frozen plan and the edit agent applies a patch', a
   if (compact) {
     await expect(page.getByTestId('canvas-surface')).toBeVisible();
     await expect(page.getByTestId('agent-surface')).toBeHidden();
-    await expect(page.getByTestId('timeline-surface')).toBeHidden();
-    await page.getByRole('button', { name: 'Agent', exact: true }).click();
+    await expect(page.getByTestId('timeline-surface')).toBeVisible();
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
     await expect(page.getByTestId('canvas-surface')).toBeHidden();
     await expect(page.getByTestId('agent-surface')).toBeVisible();
+  }
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   }
   await page.getByRole('button', { name: 'Show the cuts' }).click();
   await page.getByText(/History/).click();
@@ -95,9 +98,12 @@ test('stitch studio loads the frozen plan and the edit agent applies a patch', a
   // Agent: a swap leaves accepted state untouched while a changed proposal
   // appears on the same timeline. Applying promotes it and arms undo.
   await expect(page.getByRole('group', { name: 'Agent proposal timeline' })).toHaveCount(0);
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   await page.getByLabel('Ask the edit agent').fill('swap 2');
   await page.keyboard.press('Enter');
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
   await expect(page.getByLabel('Current clip 2 take A')).toBeVisible();
   await expect(page.getByLabel('Proposal clip 2 take B changed')).toBeVisible();
   await page.getByRole('button', { name: 'Apply to timeline' }).click();
@@ -110,7 +116,7 @@ test('stitch studio loads the frozen plan and the edit agent applies a patch', a
   // Direct manipulation: overlay edit mode exposes the lyric box, selecting
   // it attaches real resize handles, and the text edit lands as an undoable
   // patch that re-renders the composition.
-  if (compact) await page.getByRole('button', { name: 'Canvas', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
   await page.getByRole('button', { name: 'Edit overlays' }).click();
   const overlayBox = page.getByTestId('overlay-box').first();
   await expect(overlayBox).toBeVisible();
@@ -125,14 +131,14 @@ test('stitch studio loads the frozen plan and the edit agent applies a patch', a
 
   // Tap-to-seek: a plain click on a chip (below the 6px drag threshold) jumps
   // the player to that clip's first frame — observable via data-frame.
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
   await page.getByRole('button', { name: 'Current clip 1 take B' }).click();
   await expect(page.getByTestId('plan-preview')).toHaveAttribute('data-frame', /^[1-9]\d*$/);
 
   // On phone-width viewports the agent is its own reachable surface rather
   // than a composer covering the Canvas or Timeline.
   if (compact) {
-    await page.getByRole('button', { name: 'Agent', exact: true }).click();
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
     const box = await page.getByLabel('Ask the edit agent').boundingBox();
     expect(box).not.toBeNull();
     if (box && viewport) expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
@@ -140,9 +146,12 @@ test('stitch studio loads the frozen plan and the edit agent applies a patch', a
 
   // A human reorder retires any pending agent proposal as stale. Move the
   // first chip one slot right; the strip re-lays contiguously and undo reverts.
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   await page.getByLabel('Ask the edit agent').fill('swap 2');
   await page.keyboard.press('Enter');
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
   await expect(page.getByLabel('Proposal clip 2 take B changed')).toBeVisible();
   const firstChip = page.getByRole('button', { name: 'Current clip 0 take A' });
   await firstChip.focus();
@@ -202,14 +211,24 @@ test('an exploring editor keeps one actionable proposal and can reject it withou
 
   // An impatient creator asks for a second alternative before accepting the
   // first. Only the newest proposal may remain actionable on the timeline.
-  if (compact) await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   await page.getByRole('button', { name: 'Swap 2' }).click();
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
   await expect(page.getByLabel('Proposal clip 2 take B changed')).toBeVisible();
-  if (compact) await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   await page.getByLabel('Ask the edit agent').fill('swap 1');
   await page.keyboard.press('Enter');
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
 
   await expect(page.getByRole('group', { name: 'Agent proposal timeline' })).toHaveCount(1);
   await expect(page.getByLabel('Proposal clip 1 take A changed')).toBeVisible();
@@ -230,7 +249,7 @@ test('a creator and NodeAgent manipulate the same selected timeline blocks', asy
   await page.goto('/edit.html');
   const compact = (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 1024;
   await expect(page.getByText('107.7 bpm')).toHaveCount(1, { timeout: 15_000 });
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
 
   const currentBlocks = page.getByRole('button', { name: /^Current clip \d+ take [AB]$/ });
   await expect(currentBlocks).toHaveCount(5);
@@ -271,10 +290,15 @@ test('a creator and NodeAgent manipulate the same selected timeline blocks', asy
 
   // NodeAgent proposes the exact same split operation against the same row;
   // accepted state does not change until the creator applies it.
-  if (compact) await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   await page.getByLabel('Ask the edit agent').fill('split 2');
   await page.keyboard.press('Enter');
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Agent proposal timeline' })).toBeVisible();
   await expect(currentBlocks).toHaveCount(5);
   await expect(page.getByLabel('Proposal clip 3 take A')).toBeVisible();
@@ -295,7 +319,7 @@ test('a creator and NodeAgent manipulate the same timed caption block', async ({
   await page.goto('/edit.html');
   const compact = (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 1024;
   await expect(page.getByText('107.7 bpm')).toHaveCount(1, { timeout: 15_000 });
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
 
   const acceptedCaptions = page.getByRole('button', { name: /^Current caption \d+:/ });
   await expect(acceptedCaptions).toHaveCount(14);
@@ -329,7 +353,7 @@ test('a creator and NodeAgent manipulate the same timed caption block', async ({
 
   // Canvas direct manipulation uses the selected caption from Timeline and
   // commits a real pointer drag through the same bounded history.
-  if (compact) await page.getByRole('button', { name: 'Canvas', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
   const overlayBox = page.getByTestId('overlay-box').filter({ hasText: 'Take that as a sign' });
   await expect(overlayBox).toBeVisible();
   const beforeDrag = await overlayBox.boundingBox();
@@ -342,16 +366,21 @@ test('a creator and NodeAgent manipulate the same timed caption block', async ({
     { steps: 4 },
   );
   await page.mouse.up();
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
   await expect(page.getByText(/Human · adjusted caption position/i)).toBeVisible();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
 
   // NodeAgent proposes against the same accepted overlay ID. The current lane
   // is unchanged until Apply, then the exact block is labelled and undoable.
-  if (compact) await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   await page.getByLabel('Ask the edit agent').fill('move caption 6 earlier 1 beat');
   await page.keyboard.press('Enter');
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Agent caption change map' })).toContainText(
     'EARLIER 1 BEAT',
   );
@@ -391,7 +420,7 @@ test('ripple duplicate and delete keep every timed track behind one accepted tim
   await page.goto('/edit.html');
   const compact = (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 1024;
   await expect(page.getByText('107.7 bpm')).toHaveCount(1, { timeout: 15_000 });
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
 
   const preview = page.getByTestId('plan-preview');
   const blocks = page.getByRole('button', { name: /^Current clip \d+ take [AB]$/ });
@@ -428,10 +457,15 @@ test('ripple duplicate and delete keep every timed track behind one accepted tim
 
   // NodeAgent receives the same typed operation. Its six-block result stays
   // pending and the accepted duration remains unchanged until Apply.
-  if (compact) await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   await page.getByLabel('Ask the edit agent').fill('duplicate 2');
   await page.keyboard.press('Enter');
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Agent proposal timeline' })).toBeVisible();
   await expect(page.getByLabel('Proposal clip 3 take A changed')).toBeVisible();
   await expect(blocks).toHaveCount(5);
@@ -458,11 +492,16 @@ test('agent proposals explain which real blocks are sourced, inserted, removed, 
   await page.goto('/edit.html');
   const compact = (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 1024;
   await expect(page.getByText('107.7 bpm')).toHaveCount(1, { timeout: 15_000 });
-  if (compact) await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
 
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   await page.getByLabel('Ask the edit agent').fill('duplicate 2');
   await page.keyboard.press('Enter');
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
   const duplicateMap = page.getByRole('group', { name: 'Agent change map' });
   await expect(duplicateMap).toContainText('A #2 · SOURCE');
   await expect(duplicateMap).toContainText('A #3 · + COPY');
@@ -482,10 +521,15 @@ test('agent proposals explain which real blocks are sourced, inserted, removed, 
   await expect(page.getByText(/NodeAgent · Duplicate clip #2/)).toHaveCount(0);
   await expect(page.getByText('Clip #2 selected')).toBeVisible();
 
-  if (compact) await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   await page.getByLabel('Ask the edit agent').fill('delete 2');
   await page.keyboard.press('Enter');
-  if (compact) await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  if (compact) await page.getByRole('button', { name: 'Editor', exact: true }).click();
   const deleteMap = page.getByRole('group', { name: 'Agent change map' });
   await expect(deleteMap).toContainText('A #2 · − REMOVE');
   await expect(deleteMap).toContainText('B #2 · SHIFT LEFT');
@@ -525,6 +569,9 @@ test('browser exporter produces a real local H.264 MP4 download', async ({ page 
 
   // Produce the artifact from accepted edits, not the untouched fixture: the
   // agent doubles the real source interval and the human rewrites the caption.
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   await page.getByLabel('Ask the edit agent').fill('duplicate 0');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('group', { name: 'Agent proposal timeline' })).toBeVisible();
@@ -671,13 +718,18 @@ test('in-browser BYOK agent runs the tool loop against a mocked OpenRouter', asy
   await page.goto('/edit.html');
   const compact = (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 1024;
   await expect(page.getByText('107.7 bpm')).toHaveCount(1, { timeout: 15_000 });
-  if (compact) await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
 
   // Enter a session key: badge flips to the in-browser mode, honestly labeled.
   await page.getByText(/Agent settings/).click();
   await page.getByLabel('OpenRouter API key').fill('sk-or-test-not-a-real-key');
   await expect(page.getByText('Browser model')).toBeVisible();
 
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   await page.getByLabel('Ask the edit agent').fill('swap clip 1 to the other take');
   await page.keyboard.press('Enter');
 
@@ -735,10 +787,15 @@ test('model proposals allow exactly one mutation per approval card', async ({ pa
   await page.goto('/edit.html');
   const compact = (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 1024;
   await expect(page.getByText('107.7 bpm')).toHaveCount(1, { timeout: 15_000 });
-  if (compact) await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
 
   await page.getByText(/Agent settings/).click();
   await page.getByLabel('OpenRouter API key').fill('sk-or-test-not-a-real-key');
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   await page.getByLabel('Ask the edit agent').fill('duplicate clip 0 and move caption 6 earlier');
   await page.keyboard.press('Enter');
   await page.getByText(/History/).click();
@@ -753,10 +810,15 @@ test('a sustained local-agent session keeps visible history bounded', async ({ p
   await page.goto('/edit.html');
   const compact = (page.viewportSize()?.width ?? Number.POSITIVE_INFINITY) < 1024;
   await expect(page.getByText('107.7 bpm')).toHaveCount(1, { timeout: 15_000 });
-  if (compact) await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
 
   // A sustained local-agent session retains only the eight most recent
   // exchanges (16 rendered turns), preventing unbounded UI state growth.
+  if (!(await page.getByTestId('agent-surface').isVisible())) {
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
+  }
   const composer = page.getByLabel('Ask the edit agent');
   for (let exchange = 0; exchange < 10; exchange += 1) {
     await composer.fill(`show the cuts follow-up ${exchange + 1}`);

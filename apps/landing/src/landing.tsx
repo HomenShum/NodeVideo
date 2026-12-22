@@ -187,6 +187,9 @@ export function Landing() {
           <span className="font-heading font-semibold">NodeVideo</span>
         </div>
         <nav className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+          <a className="hover:text-foreground" href="/creator.html">
+            Create a video
+          </a>
           <a className="hover:text-foreground" href="/studio.html">
             Studio
           </a>

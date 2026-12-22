@@ -71,6 +71,7 @@ export async function trackLocalPoseSubjects(input: {
   durationMs: number;
   frameRate: number;
   maxSamples?: number;
+  denseTimeline?: boolean;
   onProgress?: (ratio: number) => void;
 }): Promise<SubjectTrack[]> {
   const video = document.createElement('video');
@@ -91,18 +92,31 @@ export async function trackLocalPoseSubjects(input: {
     minTrackingConfidence: 0.45,
   });
   const durationSeconds = input.durationMs / 1_000;
-  const sampleCount = Math.max(2, Math.min(input.maxSamples ?? 72, Math.ceil(durationSeconds * 2)));
-  const tracks: Array<{ observations: SubjectObservation[]; distances: number[] }> = [];
+  const sampleCount = input.denseTimeline
+    ? Math.max(1, Math.ceil(durationSeconds * input.frameRate))
+    : Math.max(2, Math.min(input.maxSamples ?? 72, Math.ceil(durationSeconds * 2)));
+  const tracks: Array<{
+    observations: SubjectObservation[];
+    distances: number[];
+    selectionPreview?: string;
+  }> = [];
   try {
     for (let sample = 0; sample < sampleCount; sample += 1) {
       const seconds = Math.min(
         Math.max(0, durationSeconds - 0.001),
-        (sample / Math.max(1, sampleCount - 1)) * durationSeconds,
+        input.denseTimeline
+          ? sample / input.frameRate
+          : (sample / Math.max(1, sampleCount - 1)) * durationSeconds,
       );
       await seek(video, seconds);
       const result = landmarker.detectForVideo(video, seconds * 1_000);
       const observations = (result.landmarks as Landmark[][])
-        .map((landmarks) => observationFromPose(landmarks, Math.round(seconds * input.frameRate)))
+        .map((landmarks) =>
+          observationFromPose(
+            landmarks,
+            input.denseTimeline ? sample : Math.round(seconds * input.frameRate),
+          ),
+        )
         .filter((item): item is SubjectObservation => Boolean(item));
       const unused = new Set(tracks.map((_, index) => index));
       for (const observation of observations) {
@@ -127,7 +141,27 @@ export async function trackLocalPoseSubjects(input: {
           tracks[selected].distances.push(selectedDistance);
           unused.delete(selected);
         } else {
-          tracks.push({ observations: [observation], distances: [] });
+          const canvas = document.createElement('canvas');
+          canvas.width = 84;
+          canvas.height = 112;
+          const context = canvas.getContext('2d');
+          const box = observation.criticalRegionBox;
+          context?.drawImage(
+            video,
+            box.x * video.videoWidth,
+            box.y * video.videoHeight,
+            box.width * video.videoWidth,
+            box.height * video.videoHeight,
+            0,
+            0,
+            84,
+            112,
+          );
+          tracks.push({
+            observations: [observation],
+            distances: [],
+            selectionPreview: context ? canvas.toDataURL('image/jpeg', 0.72) : undefined,
+          });
         }
       }
       input.onProgress?.((sample + 1) / sampleCount);
@@ -155,6 +189,7 @@ export async function trackLocalPoseSubjects(input: {
           endFrameExclusive: (track.observations.at(-1)?.timelineFrame ?? 0) + 1,
         },
         observations: track.observations,
+        selectionPreview: track.selectionPreview,
         identityContinuity: Math.max(0, Math.min(1, coverage * (1 - averageDistance))),
         warnings:
           coverage < 0.7 ? ['Subject is occluded or outside the frame in sampled ranges.'] : [],

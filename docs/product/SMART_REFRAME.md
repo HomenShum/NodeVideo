@@ -1,20 +1,20 @@
 # Smart Reframe capability
 
 Smart Reframe is a first-class NodeVideo creator workflow for converting one authorized source
-into vertical, square, and landscape cuts while keeping the chosen subject in frame.
+into vertical, square, and landscape cuts while keeping one or two chosen dancers in frame.
 
 ## Product path
 
-1. Load an authorized source into the creator workspace.
-2. Choose **Smart Reframe**.
+1. In Creator, choose an authorized video from Photos or Files. MOV works if the browser decodes that codec; use H.264 MP4 if it cannot.
+2. Choose **Smart Reframe · Dance Tracking** to open the dedicated Dance Tracking panel.
 3. Detect subjects locally with the bundled MediaPipe pose model.
-4. Select the intended subject explicitly.
+4. Select one or two dancers using the local subject thumbnails.
 5. Choose a framing policy and crop-motion preset.
-6. Generate 9:16, 1:1, and 16:9 crop paths from the same cached track.
+6. Generate 9:16, 1:1, and 16:9 paths. A duet uses the combined body bounds and flags when either detection is missing. Switch aspect ratios to review whether both fit.
 7. Review critic coverage and the crop-path lane.
 8. Drag a crop frame when manual correction is required.
-9. Ask NodeAgent to compile a proposal.
-10. Approve and export locally.
+9. Review the crop bounds on the source preview and explicitly select **Approve crop for local export**. The cloud Assistant is not required for this workflow.
+10. Export an H.264 MP4 and download the local receipt binding your approval, plan, and output. A crop with detected clipping cannot be approved. This continuous crop-only mode retains original source audio when present; other Creator/Stitch exports retain their existing audio behavior. The file is not uploaded or posted.
 
 ## Typed artifacts
 
@@ -28,7 +28,7 @@ into vertical, square, and landscape cuts while keeping the chosen subject in fr
 ## Invariants
 
 - Raw media and derived frames stay in the browser.
-- Subject identity is selected explicitly and never silently switched.
+- Dancers are selected explicitly; pose continuity is provisional through overlaps, exits, or nearby people. Review crossings.
 - Low-confidence observations hold the previous trustworthy crop.
 - Manual keyframes take precedence over generated keyframes.
 - All requested aspect ratios reuse one subject-analysis pass.
@@ -37,6 +37,6 @@ into vertical, square, and landscape cuts while keeping the chosen subject in fr
 
 ## Current scope
 
-The reference tracker is optimized for visible human poses. Object, animal, face-only, and
-multi-subject group policies are represented in the contracts and pack templates but require
-additional specialized detectors before they can claim equivalent production support.
+The detector requests each position on the 30 fps editor timeline, not each native source frame in 60 fps or variable-frame-rate footage. Missed pose detections are not guarantees of coverage. Watch the whole clip for clipped hands and shoes or identity drift. This is pose-based framing, not biometric identification, face lock, or arbitrary object tracking.
+
+The mobile Chromium duet test builds a two-second MOV from two mirrored crops of the repository’s authorized demo, exercises the native browser file chooser and both selections, and checks the clipping warning, aspect switch, export gate, decoded AAC at the same duration as the picture, matching output receipt digest, and absence of upload requests. It does not establish real iPhone Safari compatibility or performance on long recordings.

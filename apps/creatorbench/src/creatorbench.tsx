@@ -1452,7 +1452,7 @@ function BenchmarkGuide({ report, view }: { report: PublicReport; view: View }) 
 function App() {
   const [load, setLoad] = useState<LoadState>({ kind: 'loading' });
   const [view, setView] = useState<View>('overview');
-  const [dark, setDark] = useState(true);
+  const [dark, setDark] = useState(false);
   const loadReport = () => {
     setLoad({ kind: 'loading' });
     fetch(REPORT_URL, { cache: 'no-store' })

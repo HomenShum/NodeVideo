@@ -10,6 +10,7 @@ import {
   type BrowserFfmpegProgress,
   BrowserFfmpegRuntime,
 } from '@/lib/browser-ffmpeg';
+import type { DanceLook } from '@/lib/dance-look';
 
 export interface BrowserEditAssetSource {
   url: string;
@@ -37,6 +38,8 @@ export interface BrowserEditExportOptions {
   fetcher?: typeof fetch;
   assetSources?: Readonly<Record<string, BrowserEditAssetSource>>;
   fileName?: string;
+  preserveContinuousSourceAudio?: boolean;
+  danceLook?: DanceLook;
 }
 
 export interface BrowserEditExportResult {
@@ -92,7 +95,7 @@ function assertMp4(bytes: Uint8Array): void {
 }
 
 /**
- * Compiles the accepted edit plan and renders a silent H.264 MP4 entirely in
+ * Compiles the accepted edit plan and renders an H.264 MP4 (silent by default) entirely in
  * this tab. Source media is fetched from same-origin URLs and never uploaded.
  */
 export async function exportBrowserEditPlan(
@@ -115,6 +118,8 @@ export async function exportBrowserEditPlan(
     const compiled = compileBrowserEditPlan(plan, bindings, {
       fontFileName: BROWSER_EDIT_EXPORT_FONT,
       outputFile: BROWSER_EDIT_EXPORT_OUTPUT,
+      preserveContinuousSourceAudio: options.preserveContinuousSourceAudio,
+      danceLook: options.danceLook,
     });
     const fetcher = options.fetcher ?? fetch;
     const [assetFiles, fontData] = await Promise.all([

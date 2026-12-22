@@ -4,6 +4,7 @@ import {
   SMART_REFRAME_SCHEMA,
   type SubjectTrack,
   addManualCropOverride,
+  combineSubjectTracks,
   planSmartReframe,
   validateSmartReframe,
 } from './smart-reframe';
@@ -40,6 +41,26 @@ describe('smart reframe', () => {
     expect(plan.cropKeyframes).toHaveLength(track.observations.length);
     expect(plan.cropKeyframes.every(({ box }) => box.x >= 0 && box.x + box.width <= 1)).toBe(true);
     expect(validateSmartReframe(track, plan).trackSwitchCount).toBe(0);
+  });
+
+  test('duet unions both people and marks a missing detection on the full timeline', () => {
+    const second = structuredClone(track);
+    second.id = 'subject:person:1';
+    second.observations = second.observations.slice(0, 1).map((item) => ({
+      ...item,
+      box: { ...item.box, x: 0.72 },
+      criticalRegionBox: { ...item.criticalRegionBox, x: 0.7 },
+    }));
+    const group = combineSubjectTracks([track, second], 91);
+    expect(group?.subjectType).toBe('group');
+    expect(group?.observations).toHaveLength(91);
+    expect(group?.observations[0].criticalRegionBox.width).toBeCloseTo(0.83);
+    expect(group?.observations[1].confidence).toBe(0);
+    expect(group?.observations[1].box).toEqual(group?.observations[0].box);
+    if (!group) throw new Error('Expected duet track');
+    const plan = planSmartReframe({ track: group, intent, source: { width: 1920, height: 1080 } });
+    expect(plan.trackingLossRanges[0]).toEqual({ startFrame: 1, endFrameExclusive: 2 });
+    expect(validateSmartReframe(group, plan).clippedMoments.length).toBeGreaterThan(0);
   });
 
   test('holds the previous crop during low-confidence tracking', () => {

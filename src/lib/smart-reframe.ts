@@ -16,6 +16,7 @@ export type SubjectTrack = {
   subjectType: 'person' | 'group' | 'object' | 'animal';
   frameRange: FrameRange;
   observations: SubjectObservation[];
+  selectionPreview?: string;
   identityContinuity: number;
   warnings: string[];
 };
@@ -120,9 +121,15 @@ function cropContains(crop: NormalizedBox, subject: NormalizedBox) {
 }
 
 function cropAtFrame(keyframes: CropKeyframe[], frame: number): NormalizedBox | undefined {
-  const before =
-    [...keyframes].reverse().find((item) => item.timelineFrame <= frame) ?? keyframes[0];
-  const after = keyframes.find((item) => item.timelineFrame >= frame) ?? keyframes.at(-1);
+  let low = 0;
+  let high = keyframes.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (keyframes[middle].timelineFrame < frame) low = middle + 1;
+    else high = middle;
+  }
+  const after = keyframes[low] ?? keyframes.at(-1);
+  const before = after?.timelineFrame === frame ? after : keyframes[Math.max(0, low - 1)];
   if (!before || !after) return undefined;
   if (after.timelineFrame <= before.timelineFrame) return before.box;
   const ratio = (frame - before.timelineFrame) / (after.timelineFrame - before.timelineFrame);
@@ -326,4 +333,70 @@ export function compileReframeIntoEditPlan(editPlan: EditPlan, reframe: ReframeP
     }
   }
   return next;
+}
+
+/** Track selected dancers as a single framing target without hiding missed bodies. */
+export function combineSubjectTracks(
+  tracks: SubjectTrack[],
+  timelineFrames?: number,
+): SubjectTrack | undefined {
+  const first = tracks[0];
+  if (!first || tracks.length === 1) return first;
+  const second = tracks[1];
+  const frames = new Map<number, SubjectObservation[]>();
+  for (const track of [first, second]) {
+    for (const observation of track.observations) {
+      const current = frames.get(observation.timelineFrame) ?? [];
+      current.push(observation);
+      frames.set(observation.timelineFrame, current);
+    }
+  }
+  const union = (a: NormalizedBox, b: NormalizedBox): NormalizedBox => {
+    const x = Math.min(a.x, b.x);
+    const y = Math.min(a.y, b.y);
+    return {
+      x,
+      y,
+      width: Math.max(a.x + a.width, b.x + b.width) - x,
+      height: Math.max(a.y + a.height, b.y + b.height) - y,
+    };
+  };
+  const observations: SubjectObservation[] = [];
+  let lastPair: SubjectObservation | undefined;
+  let paired = 0;
+  const start =
+    timelineFrames === undefined
+      ? Math.min(first.frameRange.startFrame, second.frameRange.startFrame)
+      : 0;
+  const end =
+    timelineFrames ??
+    Math.max(first.frameRange.endFrameExclusive, second.frameRange.endFrameExclusive);
+  const fallback = first.observations[0];
+  for (let frame = start; frame < end; frame++) {
+    const [a, b] = frames.get(frame) ?? [];
+    if (a && b) {
+      lastPair = {
+        timelineFrame: frame,
+        box: union(a.box, b.box),
+        criticalRegionBox: union(a.criticalRegionBox, b.criticalRegionBox),
+        confidence: Math.min(a.confidence, b.confidence),
+      };
+      observations.push(lastPair);
+      paired++;
+    } else if (lastPair || a || fallback) {
+      observations.push({ ...(lastPair ?? a ?? fallback), timelineFrame: frame, confidence: 0 });
+    }
+  }
+  return {
+    ...first,
+    id: `group:${first.id}+${second.id}`,
+    subjectType: 'group',
+    frameRange: { startFrame: start, endFrameExclusive: end },
+    observations,
+    identityContinuity: paired / Math.max(1, observations.length),
+    warnings:
+      paired < observations.length
+        ? ['One or both selected dancers were not detected in some timeline frames.']
+        : [],
+  };
 }

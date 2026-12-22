@@ -23,7 +23,7 @@ async function startCreatorWithDemo(
   template?: string,
   approvalMode: 'auto' | 'ask' = 'ask',
 ) {
-  await page.goto('/creator.html');
+  await page.goto('/creator.html?view=intake');
   await expect(page.getByRole('heading', { name: 'What are you trying to make?' })).toBeVisible();
   await expect(page.getByText('execution graph')).toHaveCount(0);
   await expect(page.getByText('provider configuration')).toHaveCount(0);
@@ -33,9 +33,7 @@ async function startCreatorWithDemo(
     timeout: 15_000,
   });
   await page.getByRole('button', { name: /Start creating/u }).click();
-  if ((page.viewportSize()?.width ?? 1000) <= 1023) {
-    await page.getByRole('button', { name: 'Chat', exact: true }).click();
-  }
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'NodeAgent' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel('NodeVideo agent').getByTestId('current-action')).toBeVisible();
   if (approvalMode === 'ask') {
@@ -98,15 +96,14 @@ test('creator pipeline compiles one source into reviewable variants', async ({
 
   if ((page.viewportSize()?.width ?? 1000) <= 1023) {
     await page.getByRole('button', { name: 'Canvas', exact: true }).click();
-    await expect(page.getByText('Primary video artifact')).toBeHidden();
-    await expect(page.getByTestId('artifact-timeline')).toBeHidden();
-    await expect(page.getByTestId('mobile-timeline-trigger')).toContainText(/Timeline/u);
+    await expect(page.getByRole('region', { name: 'Artifact stage' })).toBeVisible();
+    await expect(page.getByTestId('artifact-timeline')).toBeVisible();
   } else {
-    await expect(page.getByText('Primary video artifact')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Artifact stage' })).toBeVisible();
   }
   await expect(page.getByTestId('video-canvas')).toBeVisible();
   if ((page.viewportSize()?.width ?? 1000) <= 1023) {
-    await page.getByRole('button', { name: 'Chat', exact: true }).click();
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   }
   await expect(page.getByLabel('NodeVideo agent').getByTestId('current-action')).toContainText(
     'Now ·',
@@ -129,8 +126,6 @@ test('creator pipeline compiles one source into reviewable variants', async ({
 
   if ((page.viewportSize()?.width ?? 1000) <= 1023) {
     await page.getByRole('button', { name: 'Canvas', exact: true }).click();
-    await expect(page.getByTestId('artifact-timeline')).toBeHidden();
-    await page.getByTestId('mobile-timeline-trigger').click();
   }
   await expect(page.getByTestId('artifact-timeline')).toBeVisible();
   await expect(
@@ -140,7 +135,7 @@ test('creator pipeline compiles one source into reviewable variants', async ({
   ).toBeVisible();
 
   if ((page.viewportSize()?.width ?? 1000) <= 1023) {
-    await page.getByRole('button', { name: 'Chat', exact: true }).click();
+    await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   }
   await page.getByRole('button', { name: 'Proposal', exact: true }).click();
 
@@ -209,7 +204,7 @@ test('creator topology keeps the artifact dominant and mobile surfaces mode-base
 }, testInfo) => {
   const evidenceDir = '.qa/evidence/creator-topology';
   mkdirSync(evidenceDir, { recursive: true });
-  await page.goto('/creator.html');
+  await page.goto('/creator.html?view=intake');
   await expect(page.getByRole('heading', { name: 'What are you trying to make?' })).toBeVisible();
   await expect(page.getByTestId('caseflow-progress')).toHaveCount(0);
   await expect(page.getByText(/executor\.local/u)).toHaveCount(0);
@@ -228,13 +223,13 @@ test('creator topology keeps the artifact dominant and mobile surfaces mode-base
     await page.screenshot({ path: `${evidenceDir}/${testInfo.project.name}-canvas.png` });
     await page.getByRole('button', { name: 'Files', exact: true }).click();
     await expect(page.getByTestId('project-files')).toBeVisible();
-    await page.getByRole('button', { name: 'Chat', exact: true }).click();
   } else {
     const artifact = await page.getByRole('region', { name: 'Artifact stage' }).boundingBox();
     expect((artifact?.width ?? 0) / (page.viewportSize()?.width ?? 1)).toBeGreaterThan(0.55);
     await expect(page.getByTestId('project-files')).toBeVisible();
   }
 
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'NodeAgent' })).toBeVisible();
   const actionBox = await page
     .getByLabel('NodeVideo agent')
@@ -298,7 +293,10 @@ test('Smart Reframe detects locally, reuses one track, and proposes three crop p
   test.setTimeout(120_000);
   await startCreatorWithDemo(page, 'Smart Reframe');
 
-  await expect(page.getByRole('region', { name: 'Smart Reframe controls' })).toBeVisible();
+  await page.getByRole('button', { name: 'Tracking', exact: true }).click();
+  const tracking = page.getByRole('region', { name: 'Smart Reframe controls' });
+  await expect(tracking).toContainText('Dance Tracking');
+  await expect(tracking).toContainText('Dedicated face lock and object tracking');
   await page.getByRole('button', { name: 'Detect subjects locally' }).click();
   await expect(page.getByRole('button', { name: /Person 1/u })).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: 'Generate crop path' }).click();
@@ -314,6 +312,7 @@ test('Smart Reframe detects locally, reuses one track, and proposes three crop p
   await page.mouse.up();
   await expect(page.getByText(/Manual crop keyframe saved with precedence/u)).toBeVisible();
   await page.getByRole('button', { name: 'Edit crop path' }).click();
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
 
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByText(/prepared 3 reviewable variants/u)).toBeVisible();
@@ -324,6 +323,12 @@ test('Smart Reframe detects locally, reuses one track, and proposes three crop p
   await expect(page.getByTestId('agent-tool-activity')).toContainText('no frame egress');
   await expect(page.getByTestId('agent-tool-activity')).toContainText('1 manual overrides');
   await expect(page.getByTestId('artifact-timeline')).toContainText('crop path');
+  await page.getByRole('button', { name: 'Tracking', exact: true }).click();
+  await tracking.getByRole('button', { name: 'Show original' }).click();
+  await expect(stage.getByLabel('Original source preview')).toBeVisible();
+  await expect(stage.getByRole('button', { name: 'Crop frame preview' })).toHaveCount(0);
+  await tracking.getByRole('button', { name: 'Show tracked preview' }).click();
+  await expect(stage.getByLabel('Original source preview')).toHaveCount(0);
 
   const evidenceDir = '.qa/evidence/smart-reframe';
   mkdirSync(evidenceDir, { recursive: true });
@@ -702,7 +707,7 @@ test('two sessions react to the same Caseflow and stale approval fails closed', 
 
 test('approved creator variant exports a real local H.264 MP4', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-chromium', 'One codec smoke is sufficient.');
-  await page.goto('/creator.html');
+  await page.goto('/creator.html?view=intake');
   await page
     .locator('input[type="file"]')
     .setInputFiles(
@@ -715,6 +720,7 @@ test('approved creator variant exports a real local H.264 MP4', async ({ page },
     );
   await expect(page.getByText(/creator-take-a\.mp4 · ready in this browser/u)).toBeVisible();
   await page.getByRole('button', { name: /Start creating/u }).click();
+  await page.getByRole('button', { name: 'Assistant', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'NodeAgent' })).toBeVisible({ timeout: 15_000 });
   await page.getByRole('button', { name: 'Send message' }).click();
   await expect(page.getByText(/prepared 2 reviewable variants/u)).toBeVisible();

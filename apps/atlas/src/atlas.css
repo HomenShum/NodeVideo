@@ -836,3 +836,21 @@ body:has(.atlas-error) {
     animation: none !important;
   }
 }
+
+.editor-light:not(.dark) body:has(:is(.atlas-shell, .atlas-loading, .atlas-error)) {
+  background: var(--background);
+}
+.editor-light:not(.dark) .atlas-shell {
+  background: radial-gradient(ellipse at 65% 0%, #e5f1ed, transparent 42rem), var(--background);
+}
+.editor-light:not(.dark) .atlas-brand > span,
+.editor-light:not(.dark) .atlas-guide form button {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.editor-light:not(.dark) .atlas-before-after figcaption {
+  background: var(--card);
+}
+.editor-light:not(.dark) .harness-loop {
+  background: var(--card);
+}

@@ -49,6 +49,23 @@
   --ring: var(--brand-accent);
 }
 
+/* Bright NodeVideo shell palette; dark mode remains opt-in where supported. */
+.editor-light:not(.dark) {
+  color-scheme: light;
+  --background: #f2f6f5;
+  --foreground: #17242c;
+  --card: #fff;
+  --secondary: #ecf2f1;
+  --muted: #eef3f2;
+  --muted-foreground: #51656d;
+  --border: #d9e4e2;
+  --accent: #dcf1eb;
+  --primary: #07675d;
+  --primary-foreground: #fff;
+  --ring: #147f72;
+  --brand-accent: #087466;
+}
+
 @theme inline {
   --font-heading: var(--font-sans);
   --font-sans: "Geist Variable", sans-serif;

@@ -47,6 +47,8 @@ import {
   ArrowRightToLine,
   Copy,
   Download,
+  Film,
+  MessageSquare,
   RefreshCw,
   Scissors,
   Trash2,
@@ -613,6 +615,7 @@ function StitchStudio() {
     patch: PlanPatch;
   } | null>(null);
   const [commandError, setCommandError] = useState<string | null>(null);
+  const [showAssistant, setShowAssistant] = useState(false);
   const [mobileSurface, setMobileSurface] = useState<'canvas' | 'agent' | 'timeline'>('canvas');
   const [browserExport, setBrowserExport] = useState<BrowserExportState>({
     status: 'idle',
@@ -1631,6 +1634,15 @@ function StitchStudio() {
           </Button>
           <span className="studio-local-state">Local only</span>
           <Button
+            aria-pressed={showAssistant}
+            className="studio-assistant-toggle"
+            onClick={() => setShowAssistant((current) => !current)}
+            size="sm"
+            variant="ghost"
+          >
+            <MessageSquare aria-hidden="true" /> Assistant
+          </Button>
+          <Button
             aria-describedby="browser-export-boundary"
             disabled={!plan || browserExport.status === 'running'}
             onClick={() => void startBrowserExport()}
@@ -1698,7 +1710,36 @@ function StitchStudio() {
         </section>
       )}
 
-      <div className={`studio-layout mobile-${mobileSurface}`}>
+      <div
+        className={`studio-layout mobile-${mobileSurface} editor-${showAssistant ? 'assistant' : 'focus'}`}
+      >
+        <aside className="studio-media-bin" aria-label="Source media">
+          <h2>Media</h2>
+          {plan &&
+            (['A', 'B'] as const).map((take) => {
+              const clips = videoClips(plan);
+              const index = clips.findIndex(
+                (clip) => clip.assetId === `asset.take-${take.toLowerCase()}`,
+              );
+              return (
+                <Button
+                  key={take}
+                  size="sm"
+                  variant="outline"
+                  disabled={index < 0}
+                  onClick={() => {
+                    setSelectedClipIndex(index);
+                    setSelectedOverlay(null);
+                    setOverlayEdit(false);
+                    setCommandError(null);
+                    seekToFrame(clips[index].timelineRange.startFrame);
+                  }}
+                >
+                  <Film aria-hidden="true" /> Take {take}
+                </Button>
+              );
+            })}
+        </aside>
         <Card className="studio-panel studio-preview-card" data-testid="canvas-surface">
           <CardContent className="studio-preview-content">
             <div className="studio-panel-heading">
@@ -2227,7 +2268,7 @@ function StitchStudio() {
       </div>
 
       <nav aria-label="Editor surfaces" className="studio-mobile-nav">
-        {(['canvas', 'agent', 'timeline'] as const).map((surface) => (
+        {(['canvas', 'agent'] as const).map((surface) => (
           <button
             aria-pressed={mobileSurface === surface}
             className={mobileSurface === surface ? 'is-current' : ''}
@@ -2235,7 +2276,7 @@ function StitchStudio() {
             onClick={() => setMobileSurface(surface)}
             type="button"
           >
-            {surface === 'canvas' ? 'Canvas' : surface === 'agent' ? 'Agent' : 'Timeline'}
+            {surface === 'canvas' ? 'Editor' : 'Assistant'}
           </button>
         ))}
       </nav>

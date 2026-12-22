@@ -3,7 +3,13 @@ import { Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 export function ThemeToggle() {
-  const [dark, setDark] = useState(() => localStorage.getItem('nodevideo-theme') !== 'light');
+  const [dark, setDark] = useState(() => {
+    const saved = localStorage.getItem('nodevideo-theme');
+    return (
+      saved === 'dark' ||
+      (saved !== 'light' && !document.documentElement.classList.contains('editor-light'))
+    );
+  });
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
     localStorage.setItem('nodevideo-theme', dark ? 'dark' : 'light');

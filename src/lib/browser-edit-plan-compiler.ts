@@ -1,4 +1,5 @@
 import type { BrowserFfmpegFile } from './browser-ffmpeg';
+import { type DanceLook, danceLookRenderFilters } from './dance-look';
 import {
   type EditPlan,
   type OverlayClip,
@@ -146,6 +147,8 @@ export type BrowserEditAssetBindings = Readonly<Record<string, string | BrowserE
 export interface BrowserEditPlanCompileOptions {
   fontFileName?: string;
   outputFile?: string;
+  preserveContinuousSourceAudio?: boolean;
+  danceLook?: DanceLook;
 }
 
 export interface BrowserEditExportManifest {
@@ -161,10 +164,11 @@ export interface BrowserEditExportManifest {
   textOverlayCount: number;
   container: 'mp4';
   videoCodec: 'h264';
-  audio: 'omitted';
+  audio: 'omitted' | 'source-if-present';
   overlayAnimation: 'fixed-plan-animations';
   gradeHandling: 'browser-proxy-sdr';
   cropHandling: 'edit-plan-keyframes' | 'none';
+  danceLook?: DanceLook;
 }
 
 export interface CompiledBrowserEditPlan {
@@ -434,6 +438,24 @@ export function compileBrowserEditPlan(
     occupiedNames.add(inputBinding.fileName);
   }
 
+  if (options.preserveContinuousSourceAudio) {
+    const clip = primary.clips[0];
+    if (
+      primary.clips.length !== 1 ||
+      inputs.length !== 1 ||
+      clip?.kind !== 'source' ||
+      clip.playbackRate !== 1 ||
+      clip.timelineRange.startFrame !== 0 ||
+      clip.timelineRange.endFrameExclusive !== plan.durationFrames ||
+      clip.sourceRange.startFrame !== 0 ||
+      clip.sourceRange.endFrameExclusive !== plan.durationFrames
+    ) {
+      throw new Error(
+        'Source audio is supported only for one continuous unretimed clip from frame zero.',
+      );
+    }
+  }
+
   const filters: string[] = [];
   const inputLabels = new Map<string, string[]>();
   for (const [inputIndex, binding] of inputs.entries()) {
@@ -511,9 +533,10 @@ export function compileBrowserEditPlan(
       overlayIndex += 1;
     }
   }
+  const lookFilters = options.danceLook ? danceLookRenderFilters(options.danceLook) : [];
   filters.push(
     `[${currentLabel}]trim=end_frame=${plan.durationFrames},` +
-      `setpts=N/(${numeric(plan.frameRate)}*TB),format=yuv420p${filterLabel('outv')}`,
+      `setpts=N/(${numeric(plan.frameRate)}*TB),${[...lookFilters, 'format=yuv420p'].join(',')}${filterLabel('outv')}`,
   );
 
   const args = [
@@ -530,7 +553,18 @@ export function compileBrowserEditPlan(
     filters.join(';'),
     '-map',
     filterLabel('outv'),
-    '-an',
+    ...(options.preserveContinuousSourceAudio
+      ? [
+          '-map',
+          '0:a:0?',
+          '-c:a',
+          'aac',
+          '-b:a',
+          '160k',
+          '-t',
+          numeric(plan.durationFrames / plan.frameRate),
+        ]
+      : ['-an']),
     '-sn',
     '-dn',
     '-map_metadata',
@@ -583,7 +617,8 @@ export function compileBrowserEditPlan(
       textOverlayCount: overlayIndex,
       container: 'mp4',
       videoCodec: 'h264',
-      audio: 'omitted',
+      audio: options.preserveContinuousSourceAudio ? 'source-if-present' : 'omitted',
+      ...(options.danceLook ? { danceLook: options.danceLook } : {}),
       overlayAnimation: 'fixed-plan-animations',
       gradeHandling: 'browser-proxy-sdr',
       cropHandling: primary.clips.some(
