@@ -50,17 +50,27 @@ test('phone file chooser imports a MOV, guards duet framing, and exports source 
   await page.getByLabel('Choose video from Photos or Files', { exact: true }).click();
   await (await chooser).setFiles(source);
   await expect(page.getByLabel('Scrub source timeline')).toBeVisible();
-  await page.getByRole('button', { name: 'Tracking', exact: true }).click();
   const panel = page.getByRole('region', { name: 'Smart Reframe controls' });
-  await panel.getByRole('button', { name: 'Detect subjects locally' }).click();
-  const left = panel.getByRole('button', { name: /Person 1/u });
-  const right = panel.getByRole('button', { name: /Person 2/u });
-  await expect(right).toBeVisible({ timeout: 45_000 });
-  for (const person of [left, right]) {
-    await person.click();
-    await expect(person).toHaveAttribute('aria-pressed', 'true');
-    await expect(person.locator('img')).toBeVisible();
-  }
+  if (!(await panel.isVisible()))
+    await page.getByRole('button', { name: 'Tracking', exact: true }).click();
+  await panel.getByRole('button', { name: 'Find dancers in this frame' }).click();
+  const first = page.getByRole('button', { name: 'Select dancer 1 on video', exact: true });
+  const second = page.getByRole('button', { name: 'Select dancer 2 on video', exact: true });
+  await expect(second).toBeVisible({ timeout: 45_000 });
+  await first.click();
+  await second.click();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await panel.getByRole('button', { name: 'Track 2 dancers' }).click();
+  await expect(panel.getByRole('button', { name: /Person 1/u })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+    { timeout: 45000 },
+  );
+  await expect(panel.getByRole('button', { name: /Person 2/u })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await panel.getByRole('button', { name: 'Generate crop path' }).click();
   await expect(panel.getByRole('alert')).toContainText('cut off a dancer');
   await expect(panel.getByRole('button', { name: 'Approve crop for local export' })).toBeDisabled();

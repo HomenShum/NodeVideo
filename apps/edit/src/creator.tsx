@@ -15,7 +15,7 @@ import { ConvexProvider, ConvexReactClient } from 'convex/react';
 import { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { exportBrowserEditPlan } from './browser-export';
-import { trackLocalPoseSubjects } from './browser-subject-tracker';
+import { type PoseSeed, matchPoseSeeds, trackLocalPoseSubjects } from './browser-subject-tracker';
 import type { CreatorAgentRequest } from './creator-agent-panel';
 import { decideCreatorAutoApproval } from './creator-autonomy';
 import type { PlanningReceipt } from './creator-caseflow';
@@ -125,7 +125,7 @@ function CreatorPipeline({ creationStarted, setCreationStarted, caseflow, offlin
   const [prompt, setPrompt] = useState(
     'Create a clean master and launch variants. Preserve meaning, keep the strongest source-grounded quote, and show every proposed cut before export.',
   );
-  const [preset, setPreset] = useState<CreatorPreset>('founder');
+  const [preset, setPreset] = useState<CreatorPreset>(offline ? 'reframe' : 'founder');
   const [result, setResult] = useState<ReturnType<typeof runCreatorPipeline> | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [approved, setApproved] = useState<Set<string>>(new Set());
@@ -326,10 +326,15 @@ function CreatorPipeline({ creationStarted, setCreationStarted, caseflow, offlin
     return next;
   };
 
-  const analyzeSubjects = async () => {
+  const analyzeSubjects = async (seeds: PoseSeed[] = []) => {
     if (!source) return;
     const revision = sourceRevision.current;
     setReframeStatus('analyzing');
+    setSubjectTracks([]);
+    setSelectedTrackIds([]);
+    setReframePlans([]);
+    setReframeCritics({});
+    setResult(null);
     setReframeProgress(0);
     setStatus('Detecting and tracking subjects locally. No frames leave this browser.');
     try {
@@ -344,8 +349,13 @@ function CreatorPipeline({ creationStarted, setCreationStarted, caseflow, offlin
         },
       });
       if (revision !== sourceRevision.current) return;
+      const matched = seeds.length
+        ? matchPoseSeeds(tracks, seeds)
+        : tracks.length === 1
+          ? [tracks[0].id]
+          : [];
       setSubjectTracks(tracks);
-      setSelectedTrackIds(tracks.length === 1 ? [tracks[0].id] : []);
+      setSelectedTrackIds(matched);
       setReframeStatus(tracks.length ? 'ready' : 'no-subject');
       setStatus(
         tracks.length
@@ -1337,7 +1347,7 @@ function CreatorPipeline({ creationStarted, setCreationStarted, caseflow, offlin
       onApproveExecutor={() => void approveExecutor()}
       onDeclineExecutor={() => void chooseExecutorAlternative('decline')}
       onUseLocalExecutor={() => void chooseExecutorAlternative('local_alternative')}
-      onAnalyzeSubjects={() => void analyzeSubjects()}
+      onAnalyzeSubjects={(seeds) => void analyzeSubjects(seeds)}
       onSelectSubject={(id) => {
         setSelectedTrackIds((current) =>
           current.includes(id)

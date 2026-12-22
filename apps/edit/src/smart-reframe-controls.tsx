@@ -10,7 +10,7 @@ import {
 import { DANCE_LOOKS, type DanceLook } from '@/lib/dance-look';
 import type { FramingPolicy, ReframeCritic, ReframePlan, SubjectTrack } from '@/lib/smart-reframe';
 import { Crosshair, ScanSearch, ShieldCheck } from 'lucide-react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { ReactNode, PointerEvent as ReactPointerEvent } from 'react';
 
 export type SmartReframeView = {
   tracks: SubjectTrack[];
@@ -41,6 +41,7 @@ export function SmartReframeControls(props: {
   showOriginal: boolean;
   onToggleOriginal: () => void;
   onAnalyze: () => void;
+  seedControls?: ReactNode;
   onSelectTrack: (id: string) => void;
   onPolicy: (value: FramingPolicy) => void;
   onMotion: (value: ReframePlan['intent']['motionPreset']) => void;
@@ -58,7 +59,17 @@ export function SmartReframeControls(props: {
           <Crosshair className="size-3.5" /> Dance Tracking
         </span>
         <small>On-device pose tracking · 30 fps timeline</small>
+        {props.hasSource && !props.view.tracks.length && (
+          <p className="dance-first-step">Step 1 · Find your dancers, then select up to two.</p>
+        )}
+        {!!props.view.tracks.length && (
+          <p className="dance-first-step">
+            Step 2 · Tap both dancer thumbnails to select them ({props.view.selectedTrackIds.length}
+            /2).
+          </p>
+        )}
       </div>
+      {props.seedControls}
       <div className="smart-reframe-actions">
         <div className="smart-reframe-subjects" aria-label="Detected subjects">
           {props.view.tracks.map((track, index) => (
@@ -80,7 +91,7 @@ export function SmartReframeControls(props: {
               <small>{Math.round(track.identityContinuity * 100)}% continuity</small>
             </button>
           ))}
-          {!props.view.tracks.length && (
+          {!props.seedControls && !props.view.tracks.length && (
             <Button
               size="sm"
               variant="secondary"

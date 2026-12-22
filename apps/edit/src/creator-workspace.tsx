@@ -19,6 +19,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { type PoseSeed, detectPoseSeeds } from './browser-subject-tracker';
 import { CreatorAgentPanel } from './creator-agent-panel';
 import type {
   ChatMessage,
@@ -347,7 +348,7 @@ export function CreatorWorkspace(props: {
   onApproveExecutor: () => void;
   onDeclineExecutor: () => void;
   onUseLocalExecutor: () => void;
-  onAnalyzeSubjects: () => void;
+  onAnalyzeSubjects: (seeds?: PoseSeed[]) => void;
   onSelectSubject: (id: string) => void;
   onReframePolicy: (policy: FramingPolicy) => void;
   onReframeMotion: (motion: ReframePlan['intent']['motionPreset']) => void;
@@ -359,6 +360,12 @@ export function CreatorWorkspace(props: {
   ) => void;
 }) {
   const [mobileSurface, setMobileSurface] = useState<MobileSurface>('canvas');
+  useEffect(() => {
+    if (props.localPreviewOnly && props.source?.url) {
+      setMobileSurface('tracking');
+      setInspector('tracking');
+    }
+  }, [props.localPreviewOnly, props.source?.url]);
   const [inspector, setInspector] = useState<'tracking' | 'chat' | null>(
     props.preset === 'reframe' ? 'tracking' : null,
   );
@@ -375,8 +382,47 @@ export function CreatorWorkspace(props: {
     }
   }, [props.renderedCropUrl]);
   const [previewPosition, setPreviewPosition] = useState<{ url?: string; frame: number }>();
+  const [poseSeeds, setPoseSeeds] = useState<PoseSeed[]>([]);
+  const [seedSelection, setSeedSelection] = useState<number[]>([]);
+  const [seedStatus, setSeedStatus] = useState('');
+  const [findingSeeds, setFindingSeeds] = useState(false);
+  const seedGeneration = useRef(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset annotations on a new source URL.
+  useEffect(() => {
+    seedGeneration.current += 1;
+    setPoseSeeds([]);
+    setSeedSelection([]);
+    setSeedStatus('');
+    setFindingSeeds(false);
+  }, [props.source?.url]);
+
   const reframeVideoRef = useRef<HTMLVideoElement>(null);
   const player = useRef<PlayerRef>(null);
+  const findDancersHere = async () => {
+    const video = reframeVideoRef.current;
+    if (!video || !props.source || video.src !== new URL(props.source.url, location.href).href)
+      return;
+    const generation = ++seedGeneration.current;
+    setFindingSeeds(true);
+    setPoseSeeds([]);
+    setSeedSelection([]);
+    setSeedStatus('');
+    try {
+      const found = await detectPoseSeeds(video);
+      if (generation !== seedGeneration.current) return;
+      setPoseSeeds(found);
+      setSeedStatus(
+        found.length
+          ? 'Tap one or two boxes in the video.'
+          : 'Nobody detected here. Scrub to a clearer frame and try again.',
+      );
+    } catch (error) {
+      if (generation === seedGeneration.current)
+        setSeedStatus(error instanceof Error ? error.message : 'Could not detect dancers here.');
+    } finally {
+      if (generation === seedGeneration.current) setFindingSeeds(false);
+    }
+  };
   const seek = (seconds: number) => {
     if (reframeVideoRef.current) {
       reframeVideoRef.current.currentTime = seconds;
@@ -610,6 +656,21 @@ export function CreatorWorkspace(props: {
                         Math.max(0, event.currentTarget.duration - 0.001),
                       );
                   }}
+                  onPlay={() => {
+                    setPoseSeeds([]);
+                    setSeedSelection([]);
+                  }}
+                  onSeeked={(event) => {
+                    if (
+                      poseSeeds[0] &&
+                      Math.abs(event.currentTarget.currentTime * 30 - poseSeeds[0].timelineFrame) >
+                        0.55
+                    ) {
+                      setPoseSeeds([]);
+                      setSeedSelection([]);
+                      setSeedStatus('New frame selected. Find dancers here to pick fresh boxes.');
+                    }
+                  }}
                   style={{
                     filter:
                       !showOriginal && !showSourceAfterRender
@@ -627,8 +688,48 @@ export function CreatorWorkspace(props: {
                     });
                   }}
                 />
+                {!editingCrop &&
+                  props.smartReframe.status !== 'analyzing' &&
+                  poseSeeds.map((seed, index) => {
+                    const box = seed.criticalRegionBox;
+                    const chosen = seedSelection.includes(index);
+                    return (
+                      <button
+                        key={`${seed.timelineFrame}:${index}`}
+                        type="button"
+                        aria-label={`Select dancer ${index + 1} on video`}
+                        aria-pressed={chosen}
+                        disabled={!chosen && seedSelection.length >= 2}
+                        className={`dance-seed-box ${chosen ? 'is-selected' : ''}`}
+                        style={{
+                          left: `${box.x * 100}%`,
+                          top: `${box.y * 100}%`,
+                          width: `${box.width * 100}%`,
+                          height: `${box.height * 100}%`,
+                        }}
+                        onClick={() =>
+                          setSeedSelection((current) =>
+                            current.includes(index)
+                              ? current.filter((value) => value !== index)
+                              : current.length < 2
+                                ? [...current, index]
+                                : current,
+                          )
+                        }
+                      >
+                        <span>
+                          {chosen ? '✓ ' : ''}
+                          {index + 1}
+                        </span>
+                      </button>
+                    );
+                  })}
                 <CropPathOverlay
-                  plan={showOriginal || showSourceAfterRender ? undefined : activeReframe}
+                  plan={
+                    showOriginal || showSourceAfterRender || poseSeeds.length
+                      ? undefined
+                      : activeReframe
+                  }
                   frame={
                     editingCrop
                       ? editFrame
@@ -754,7 +855,40 @@ export function CreatorWorkspace(props: {
               onToggleOriginal={() =>
                 setOriginalPreviewVariant(showOriginal ? undefined : props.selected)
               }
-              onAnalyze={props.onAnalyzeSubjects}
+              seedControls={
+                props.source && !props.selected && !props.renderedCropUrl ? (
+                  <div className="dance-seed-actions">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={findingSeeds || props.smartReframe.status === 'analyzing'}
+                      onClick={() => void findDancersHere()}
+                    >
+                      {findingSeeds ? 'Finding dancers…' : 'Find dancers in this frame'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={!seedSelection.length || props.smartReframe.status === 'analyzing'}
+                      onClick={() => {
+                        const selected = seedSelection.map((index) => poseSeeds[index]);
+                        setPoseSeeds([]);
+                        setSeedSelection([]);
+                        setSeedStatus('');
+                        props.onAnalyzeSubjects(selected);
+                      }}
+                    >
+                      Track {seedSelection.length || ''}{' '}
+                      {seedSelection.length === 1 ? 'dancer' : 'dancers'}
+                    </Button>
+                    <small aria-live="polite">
+                      {props.smartReframe.status === 'analyzing'
+                        ? `Tracking ${Math.round(props.smartReframe.progress * 100)}%`
+                        : seedStatus || 'Scrub to a frame where both dancers are visible.'}
+                    </small>
+                  </div>
+                ) : undefined
+              }
+              onAnalyze={() => props.onAnalyzeSubjects()}
               onSelectTrack={props.onSelectSubject}
               onPolicy={props.onReframePolicy}
               onMotion={props.onReframeMotion}
@@ -807,6 +941,7 @@ export function CreatorWorkspace(props: {
           [
             ['canvas', Film],
             ['files', FolderOpen],
+            ['tracking', Crosshair],
           ] as const
         ).map(([surface, Icon]) => (
           <button
@@ -814,13 +949,19 @@ export function CreatorWorkspace(props: {
             className={mobileSurface === surface ? 'is-current' : ''}
             aria-pressed={mobileSurface === surface}
             onClick={() => {
-              setMobileSurface(surface);
-              setInspector(null);
+              if (surface === 'tracking') {
+                if (props.preset !== 'reframe') props.onPreset('reframe');
+                setMobileSurface('tracking');
+                setInspector('tracking');
+              } else {
+                setMobileSurface(surface);
+                setInspector(null);
+              }
             }}
             key={surface}
           >
             <Icon className="size-4" />
-            {surface[0].toUpperCase() + surface.slice(1)}
+            {surface === 'tracking' ? 'Dancers' : surface[0].toUpperCase() + surface.slice(1)}
           </button>
         ))}
       </nav>

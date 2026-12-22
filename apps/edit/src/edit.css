@@ -2117,3 +2117,36 @@
   color: var(--muted-foreground);
   line-height: 1.4;
 }
+
+.dance-first-step {
+  font-weight: 600;
+  font-size: 12px;
+  margin: 4px 0 0;
+  color: var(--foreground);
+}
+
+.dance-seed-box {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  align-items: start;
+  justify-items: start;
+  border: 2px solid #fff;
+  border-radius: 5px;
+  background: rgb(0 0 0 / .12);
+  color: #fff;
+  cursor: pointer;
+}
+.dance-seed-box span {
+  padding: 2px 5px;
+  background: #162521;
+  border-radius: 2px;
+  font-weight: 700;
+}
+.dance-seed-box.is-selected {
+  border-color: #a9fbd0;
+  background: rgb(131 250 187 / .12);
+}
+.dance-seed-box:focus-visible { outline: 2px solid #f4ce7a; outline-offset: 3px; }
+.dance-seed-actions { display: flex; flex-wrap: wrap; gap: .35rem; padding: .45rem 0; }
+.dance-seed-actions small { flex-basis: 100%; }

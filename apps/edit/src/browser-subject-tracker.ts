@@ -196,3 +196,56 @@ export async function trackLocalPoseSubjects(input: {
       };
     });
 }
+
+export type PoseSeed = SubjectObservation;
+
+export async function detectPoseSeeds(video: HTMLVideoElement): Promise<PoseSeed[]> {
+  if (video.readyState < 2) throw new Error('Wait until the video frame is ready.');
+  video.pause();
+  const frame = Math.min(Math.ceil(video.duration * 30) - 1, Math.round(video.currentTime * 30));
+  const vision = await FilesetResolver.forVisionTasks('/mediapipe-wasm');
+  const landmarker = await PoseLandmarker.createFromOptions(vision, {
+    baseOptions: { modelAssetPath: '/models/pose_landmarker_lite.task' },
+    runningMode: 'IMAGE',
+    numPoses: 4,
+    minPoseDetectionConfidence: 0.45,
+  });
+  try {
+    await seek(video, frame / 30);
+    return (landmarker.detect(video).landmarks as Landmark[][])
+      .map((pose) => observationFromPose(pose, frame))
+      .filter((observation): observation is PoseSeed => observation !== null)
+      .sort((a, b) => a.box.x - b.box.x);
+  } finally {
+    landmarker.close();
+  }
+}
+
+export function matchPoseSeeds(tracks: SubjectTrack[], seeds: PoseSeed[]): string[] {
+  const selected: string[] = [];
+  for (const seed of seeds) {
+    const target = center(seed);
+    const candidates = tracks
+      .flatMap((track) => {
+        const observation = track.observations.find(
+          (item) => item.timelineFrame === seed.timelineFrame,
+        );
+        if (!observation) return [];
+        const point = center(observation);
+        return [{ id: track.id, distance: Math.hypot(point.x - target.x, point.y - target.y) }];
+      })
+      .sort((a, b) => a.distance - b.distance);
+    if (
+      !candidates[0] ||
+      candidates[0].distance > 0.095 ||
+      (candidates[1] && candidates[1].distance - candidates[0].distance < 0.045) ||
+      selected.includes(candidates[0].id)
+    ) {
+      throw new Error(
+        'Could not match your selection reliably. Scrub to a clearer frame with the dancers apart and select again.',
+      );
+    }
+    selected.push(candidates[0].id);
+  }
+  return selected;
+}

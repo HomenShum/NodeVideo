@@ -297,7 +297,10 @@ test('Smart Reframe detects locally, reuses one track, and proposes three crop p
   const tracking = page.getByRole('region', { name: 'Smart Reframe controls' });
   await expect(tracking).toContainText('Dance Tracking');
   await expect(tracking).toContainText('Dedicated face lock and object tracking');
-  await page.getByRole('button', { name: 'Detect subjects locally' }).click();
+  await page.getByLabel('Scrub source timeline').fill('8');
+  await tracking.getByRole('button', { name: 'Find dancers in this frame' }).click();
+  await page.getByRole('button', { name: 'Select dancer 1 on video', exact: true }).click();
+  await tracking.getByRole('button', { name: 'Track 1 dancer' }).click();
   await expect(page.getByRole('button', { name: /Person 1/u })).toBeVisible({ timeout: 90_000 });
   await page.getByRole('button', { name: 'Generate crop path' }).click();
   await expect(page.getByText(/Crop paths generated for 9:16, 1:1, 16:9/u)).toBeVisible();

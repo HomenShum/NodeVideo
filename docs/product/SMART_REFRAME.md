@@ -7,8 +7,8 @@ into vertical, square, and landscape cuts while keeping one or two chosen dancer
 
 1. In Creator, choose an authorized video from Photos or Files. MOV works if the browser decodes that codec; use H.264 MP4 if it cannot.
 2. Choose **Smart Reframe · Dance Tracking** to open the dedicated Dance Tracking panel.
-3. Detect subjects locally with the bundled MediaPipe pose model.
-4. Select one or two dancers using the local subject thumbnails.
+3. Scrub to a frame where the dancers are apart and visible. Use **Find dancers in this frame** for a local MediaPipe scan of only that frame.
+4. Tap one or two numbered boxes on the video, then select **Track dancers**. The full pass starts only then and checks a unique match at the seed frame. If unclear, pick a better frame.
 5. Choose a framing policy and crop-motion preset.
 6. Generate 9:16, 1:1, and 16:9 paths. A duet uses the combined body bounds and flags when either detection is missing. Switch aspect ratios to review whether both fit.
 7. Review critic coverage and the crop-path lane.
